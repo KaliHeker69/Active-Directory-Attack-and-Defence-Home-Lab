@@ -1,0 +1,295 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 
+Sysmon Configuration for Active Directory Security Monitoring
+Optimized for detecting common AD attack techniques
+Based on SwiftOnSecurity's configuration with AD-specific enhancements
+-->
+
+<Sysmon schemaversion="4.70">
+  <EventFiltering>
+    
+    <!-- Event ID 1: Process Creation -->
+    <ProcessCreate onmatch="include">
+      <!-- Credential dumping tools -->
+      <Image condition="contains">mimikatz</Image>
+      <Image condition="contains">procdump</Image>
+      <Image condition="contains">sqldumper</Image>
+      <Image condition="contains">createdump</Image>
+      
+      <!-- AD attack tools -->
+      <Image condition="contains">rubeus</Image>
+      <Image condition="contains">sharphound</Image>
+      <Image condition="contains">bloodhound</Image>
+      <Image condition="contains">powerview</Image>
+      <Image condition="contains">invoke-bloodhound</Image>
+      
+      <!-- PowerShell suspicious patterns -->
+      <CommandLine condition="contains">sekurlsa</CommandLine>
+      <CommandLine condition="contains">lsadump</CommandLine>
+      <CommandLine condition="contains">dcsync</CommandLine>
+      <CommandLine condition="contains">kerberoast</CommandLine>
+      <CommandLine condition="contains">asreproast</CommandLine>
+      <CommandLine condition="contains">golden ticket</CommandLine>
+      <CommandLine condition="contains">silver ticket</CommandLine>
+      
+      <!-- Base64 encoded commands -->
+      <CommandLine condition="contains">-EncodedCommand</CommandLine>
+      <CommandLine condition="contains">-enc</CommandLine>
+      <CommandLine condition="contains">FromBase64String</CommandLine>
+      
+      <!-- Download and execution patterns -->
+      <CommandLine condition="contains">DownloadString</CommandLine>
+      <CommandLine condition="contains">Invoke-Expression</CommandLine>
+      <CommandLine condition="contains">IEX</CommandLine>
+      <CommandLine condition="contains">Invoke-WebRequest</CommandLine>
+      <CommandLine condition="contains">wget</CommandLine>
+      <CommandLine condition="contains">curl</CommandLine>
+      
+      <!-- WMI execution -->
+      <CommandLine condition="contains">wmic</CommandLine>
+      <Image condition="endswith">wmic.exe</Image>
+      
+      <!-- Remote execution tools -->
+      <Image condition="endswith">psexec.exe</Image>
+      <Image condition="endswith">winexe.exe</Image>
+      <Image condition="endswith">wmiexec.exe</Image>
+      <Image condition="endswith">smbexec.exe</Image>
+      
+      <!-- LSASS dumping -->
+      <CommandLine condition="contains">lsass</CommandLine>
+      <CommandLine condition="contains">sekurlsa::logonpasswords</CommandLine>
+      
+      <!-- Network reconnaissance -->
+      <CommandLine condition="contains">net view</CommandLine>
+      <CommandLine condition="contains">net use</CommandLine>
+      <CommandLine condition="contains">net user</CommandLine>
+      <CommandLine condition="contains">net group</CommandLine>
+      <CommandLine condition="contains">net localgroup</CommandLine>
+      <CommandLine condition="contains">nltest</CommandLine>
+      <CommandLine condition="contains">dsquery</CommandLine>
+      <CommandLine condition="contains">ldapsearch</CommandLine>
+      
+      <!-- Persistence mechanisms -->
+      <CommandLine condition="contains">schtasks</CommandLine>
+      <CommandLine condition="contains">at.exe</CommandLine>
+      <Image condition="endswith">at.exe</Image>
+      
+      <!-- Registry persistence -->
+      <CommandLine condition="contains">reg add</CommandLine>
+      <CommandLine condition="contains">New-ItemProperty</CommandLine>
+      <CommandLine condition="contains">Set-ItemProperty</CommandLine>
+    </ProcessCreate>
+    
+    <!-- Event ID 3: Network Connections -->
+    <NetworkConnect onmatch="include">
+      <!-- Kerberos connections -->
+      <DestinationPort condition="is">88</DestinationPort>
+      
+      <!-- LDAP connections -->
+      <DestinationPort condition="is">389</DestinationPort>
+      <DestinationPort condition="is">636</DestinationPort>
+      <DestinationPort condition="is">3268</DestinationPort>
+      <DestinationPort condition="is">3269</DestinationPort>
+      
+      <!-- SMB connections -->
+      <DestinationPort condition="is">445</DestinationPort>
+      <DestinationPort condition="is">139</DestinationPort>
+      
+      <!-- RPC connections -->
+      <DestinationPort condition="is">135</DestinationPort>
+      
+      <!-- DNS connections -->
+      <DestinationPort condition="is">53</DestinationPort>
+      
+      <!-- Suspicious tools making network connections -->
+      <Image condition="contains">mimikatz</Image>
+      <Image condition="contains">rubeus</Image>
+      <Image condition="contains">sharphound</Image>
+      <Image condition="contains">bloodhound</Image>
+      <Image condition="contains">crackmapexec</Image>
+      
+      <!-- PowerShell network activity -->
+      <Image condition="endswith">powershell.exe</Image>
+      <Image condition="endswith">pwsh.exe</Image>
+    </NetworkConnect>
+    
+    <!-- Event ID 7: Image/Module Loaded -->
+    <ImageLoad onmatch="include">
+      <!-- Credential dumping related DLLs -->
+      <ImageLoaded condition="contains">vaultcli.dll</ImageLoaded>
+      <ImageLoaded condition="contains">samlib.dll</ImageLoaded>
+      <ImageLoaded condition="contains">WinSCard.dll</ImageLoaded>
+      <ImageLoaded condition="contains">cryptdll.dll</ImageLoaded>
+      
+      <!-- Security related DLLs -->
+      <ImageLoaded condition="contains">kerberos.dll</ImageLoaded>
+      <ImageLoaded condition="contains">msv1_0.dll</ImageLoaded>
+      <ImageLoaded condition="contains">wdigest.dll</ImageLoaded>
+      <ImageLoaded condition="contains">tspkg.dll</ImageLoaded>
+      <ImageLoaded condition="contains">livessp.dll</ImageLoaded>
+    </ImageLoad>
+    
+    <!-- Event ID 8: Create Remote Thread -->
+    <CreateRemoteThread onmatch="include">
+      <!-- Injection into LSASS -->
+      <TargetImage condition="endswith">lsass.exe</TargetImage>
+      
+      <!-- Common injection targets -->
+      <TargetImage condition="endswith">winlogon.exe</TargetImage>
+      <TargetImage condition="endswith">csrss.exe</TargetImage>
+      <TargetImage condition="endswith">wininit.exe</TargetImage>
+      <TargetImage condition="endswith">services.exe</TargetImage>
+    </CreateRemoteThread>
+    
+    <!-- Event ID 10: Process Access -->
+    <ProcessAccess onmatch="include">
+      <!-- LSASS access for credential dumping -->
+      <TargetImage condition="endswith">lsass.exe</TargetImage>
+      
+      <!-- Specific access patterns for credential theft -->
+      <GrantedAccess condition="is">0x1010</GrantedAccess>
+      <GrantedAccess condition="is">0x1410</GrantedAccess>
+      <GrantedAccess condition="is">0x147a</GrantedAccess>
+      <GrantedAccess condition="is">0x143a</GrantedAccess>
+      
+      <!-- Suspicious source processes -->
+      <SourceImage condition="contains">mimikatz</SourceImage>
+      <SourceImage condition="contains">procdump</SourceImage>
+      <SourceImage condition="contains">rundll32</SourceImage>
+      <SourceImage condition="contains">powershell</SourceImage>
+      <SourceImage condition="contains">cmd</SourceImage>
+    </ProcessAccess>
+    
+    <!-- Event ID 11: File Created -->
+    <FileCreate onmatch="include">
+      <!-- Kerberos ticket files -->
+      <TargetFilename condition="endswith">.kirbi</TargetFilename>
+      <TargetFilename condition="endswith">.ccache</TargetFilename>
+      
+      <!-- Memory dumps -->
+      <TargetFilename condition="endswith">.dmp</TargetFilename>
+      <TargetFilename condition="contains">lsass</TargetFilename>
+      
+      <!-- Tool downloads -->
+      <TargetFilename condition="contains">mimikatz</TargetFilename>
+      <TargetFilename condition="contains">rubeus</TargetFilename>
+      <TargetFilename condition="contains">sharphound</TargetFilename>
+      <TargetFilename condition="contains">bloodhound</TargetFilename>
+      
+      <!-- Suspicious locations -->
+      <TargetFilename condition="contains">\Users\Public\</TargetFilename>
+      <TargetFilename condition="contains">\Windows\Temp\</TargetFilename>
+      <TargetFilename condition="contains">\Temp\</TargetFilename>
+      <TargetFilename condition="contains">\PerfLogs\</TargetFilename>
+      
+      <!-- Script files in suspicious locations -->
+      <TargetFilename condition="endswith">.ps1</TargetFilename>
+      <TargetFilename condition="endswith">.bat</TargetFilename>
+      <TargetFilename condition="endswith">.cmd</TargetFilename>
+      <TargetFilename condition="endswith">.vbs</TargetFilename>
+      <TargetFilename condition="endswith">.js</TargetFilename>
+    </FileCreate>
+    
+    <!-- Event ID 12: Registry Object Added or Deleted -->
+    <RegistryEvent onmatch="include">
+      <!-- Persistence registry keys -->
+      <TargetObject condition="contains">Run</TargetObject>
+      <TargetObject condition="contains">RunOnce</TargetObject>
+      <TargetObject condition="contains">RunOnceEx</TargetObject>
+      <TargetObject condition="contains">Image File Execution Options</TargetObject>
+      <TargetObject condition="contains">Winlogon</TargetObject>
+      
+      <!-- Security related registry changes -->
+      <TargetObject condition="contains">WDigest</TargetObject>
+      <TargetObject condition="contains">UseLogonCredential</TargetObject>
+      <TargetObject condition="contains">SecurityProviders</TargetObject>
+      <TargetObject condition="contains">Authentication Packages</TargetObject>
+      <TargetObject condition="contains">Notification Packages</TargetObject>
+      <TargetObject condition="contains">Security Packages</TargetObject>
+      
+      <!-- LSA related changes -->
+      <TargetObject condition="contains">HKLM\SYSTEM\CurrentControlSet\Control\Lsa</TargetObject>
+      <TargetObject condition="contains">RunAsPPL</TargetObject>
+      <TargetObject condition="contains">LsaCfgFlags</TargetObject>
+    </RegistryEvent>
+    
+    <!-- Event ID 13: Registry Value Set -->
+    <RegistryEvent onmatch="include">
+      <!-- Security related registry modifications -->
+      <TargetObject condition="contains">WDigest\UseLogonCredential</TargetObject>
+      <TargetObject condition="contains">Lsa\RunAsPPL</TargetObject>
+      <TargetObject condition="contains">Lsa\LsaCfgFlags</TargetObject>
+      
+      <!-- Persistence mechanisms -->
+      <TargetObject condition="contains">\Run\</TargetObject>
+      <TargetObject condition="contains">\RunOnce\</TargetObject>
+      
+      <!-- Service modifications -->
+      <TargetObject condition="contains">\Services\</TargetObject>
+      <TargetObject condition="contains">\ImagePath</TargetObject>
+    </RegistryEvent>
+    
+    <!-- Event ID 15: File Stream Created -->
+    <FileCreateStreamHash onmatch="include">
+      <!-- Alternate Data Streams -->
+      <TargetFilename condition="contains">Zone.Identifier</TargetFilename>
+      <TargetFilename condition="endswith">.exe</TargetFilename>
+      <TargetFilename condition="endswith">.dll</TargetFilename>
+      <TargetFilename condition="endswith">.ps1</TargetFilename>
+      <TargetFilename condition="endswith">.bat</TargetFilename>
+      <TargetFilename condition="endswith">.cmd</TargetFilename>
+    </FileCreateStreamHash>
+    
+    <!-- Event ID 17: Pipe Created -->
+    <PipeEvent onmatch="include">
+      <!-- Named pipes used by attack tools -->
+      <PipeName condition="contains">lsarpc</PipeName>
+      <PipeName condition="contains">samr</PipeName>
+      <PipeName condition="contains">netlogon</PipeName>
+      <PipeName condition="contains">srvsvc</PipeName>
+      <PipeName condition="contains">wkssvc</PipeName>
+      <PipeName condition="contains">winreg</PipeName>
+    </PipeEvent>
+    
+    <!-- Event ID 18: Pipe Connected -->
+    <PipeEvent onmatch="include">
+      <!-- Named pipe connections -->
+      <PipeName condition="contains">lsarpc</PipeName>
+      <PipeName condition="contains">samr</PipeName>
+      <PipeName condition="contains">netlogon</PipeName>
+      <PipeName condition="contains">srvsvc</PipeName>
+      <PipeName condition="contains">wkssvc</PipeName>
+      <PipeName condition="contains">winreg</PipeName>
+    </PipeEvent>
+    
+    <!-- Event ID 20: WMI Event -->
+    <WmiEvent onmatch="include">
+      <!-- WMI persistence -->
+      <Operation condition="is">Created</Operation>
+      <Operation condition="is">Modified</Operation>
+    </WmiEvent>
+    
+    <!-- Event ID 22: DNS Query -->
+    <DnsQuery onmatch="include">
+      <!-- Suspicious domain queries -->
+      <QueryName condition="contains">raw.githubusercontent.com</QueryName>
+      <QueryName condition="contains">pastebin.com</QueryName>
+      <QueryName condition="contains">bit.ly</QueryName>
+      <QueryName condition="contains">tinyurl.com</QueryName>
+      
+      <!-- Domain reconnaissance -->
+      <QueryName condition="contains">_ldap._tcp</QueryName>
+      <QueryName condition="contains">_kerberos._tcp</QueryName>
+      <QueryName condition="contains">_gc._tcp</QueryName>
+      <QueryName condition="contains">_kpasswd._tcp</QueryName>
+    </DnsQuery>
+    
+    <!-- Event ID 25: Process Tampering -->
+    <ProcessTampering onmatch="include">
+      <!-- Any process tampering -->
+      <Type condition="is">Image is replaced</Type>
+      <Type condition="is">Image is hollowed</Type>
+    </ProcessTampering>
+    
+  </EventFiltering>
+</Sysmon>
